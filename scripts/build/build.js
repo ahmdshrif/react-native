@@ -165,6 +165,13 @@ async function buildFile(
   const packageName = getPackageName(file);
   const buildPath = getBuildPath(file);
   const {emitFlowDefs, emitTypeScriptDefs} = getBuildOptions(packageName);
+  // Match against the path inside src/: micromatch's `**` does not match
+  // dot-folders, so an absolute path below one (e.g. ~/.cache/...) would
+  // match neither pattern.
+  const srcRelativePath = path.relative(
+    path.join(PACKAGES_DIR, packageName, SRC_DIR),
+    file,
+  );
 
   const logResult = ({copied, desc} /*: {copied: boolean, desc?: string} */) =>
     silent ||
@@ -175,14 +182,14 @@ async function buildFile(
         (desc != null ? ' (' + desc + ')' : ''),
     );
 
-  if (micromatch.isMatch(file, IGNORE_PATTERN)) {
+  if (micromatch.isMatch(srcRelativePath, IGNORE_PATTERN)) {
     logResult({copied: false, desc: 'ignore'});
     return;
   }
 
   await fs.mkdir(path.dirname(buildPath), {recursive: true});
 
-  if (!micromatch.isMatch(file, JS_FILES_PATTERN)) {
+  if (!micromatch.isMatch(srcRelativePath, JS_FILES_PATTERN)) {
     await fs.copyFile(file, buildPath);
     logResult({copied: true, desc: 'copy'});
     return;

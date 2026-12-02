@@ -63,14 +63,22 @@ async function buildFile(file, silent) {
 
   fs.mkdirSync(path.dirname(destPath), {recursive: true});
 
-  if (micromatch.isMatch(file, IGNORE_PATTERN)) {
+  // Match against the path inside src/: micromatch's `**` does not match
+  // dot-folders, so an absolute path below one (e.g. ~/.cache/...) would
+  // match neither pattern.
+  const srcRelativePath = path.relative(
+    path.resolve(PACKAGE_DIR, SRC_DIR),
+    file,
+  );
+
+  if (micromatch.isMatch(srcRelativePath, IGNORE_PATTERN)) {
     silent ||
       process.stdout.write(
         styleText('dim', '  \u2022 ') +
           path.relative(PACKAGE_DIR, file) +
           ' (ignore)\n',
       );
-  } else if (!micromatch.isMatch(file, JS_FILES_PATTERN)) {
+  } else if (!micromatch.isMatch(srcRelativePath, JS_FILES_PATTERN)) {
     fs.createReadStream(file).pipe(fs.createWriteStream(destPath));
     silent ||
       process.stdout.write(
